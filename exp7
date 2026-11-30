@@ -1,0 +1,122 @@
+# Experiment 7: Fuzzy controllers compared with PID
+
+import numpy as np
+import skfuzzy as fuzz
+import matplotlib.pyplot as plt
+
+x = np.linspace(-1, 1, 201)
+
+mf = [fuzz.trimf(x, [-1, -1, 0]),
+      fuzz.trimf(x, [-1, 0, 1]),
+      fuzz.trimf(x, [0, 1, 1])]
+
+out = [mf[0], fuzz.trimf(x, [-0.5, 0, 0.5]), mf[2]]
+
+# 0 = Negative, 1 = Zero, 2 = Positive
+rules = [[0, 0, 1],
+         [0, 1, 2],
+         [1, 2, 2]]
+
+def fuzzy(error, rate, sugeno):
+    error = np.clip(error, -1, 1)
+    rate = np.clip(rate, -1, 1)
+
+    output = np.zeros(len(x))
+    total = 0
+    weight = 0
+
+    for i in range(3):
+        for j in range(3):
+            a = fuzz.interp_membership(x, mf[i], error)
+            b = fuzz.interp_membership(x, mf[j], rate)
+
+            strength = min(a, b)
+            label = rules[i][j]
+
+            if sugeno:
+                total += strength * (label - 1)
+                weight += strength
+            else:
+                result = np.minimum(strength, out[label])
+                output = np.maximum(output, result)
+
+    if sugeno:
+        return total / weight
+
+    return fuzz.defuzz(x, output, "centroid")
+
+dt = 0.05
+time = np.arange(0, 60 + dt / 2, dt)
+names = ["Fuzzy PD", "Fuzzy PI", "Sugeno PI", "PID"]
+
+print("Controller | IAE | Overshoot (%) | Final error")
+
+for name in names:
+    y = np.zeros(len(time))
+    power = np.zeros(len(time))
+
+    u = 0
+    old_error = 1
+    derivative = 0
+    integral = 0
+
+    for k in range(len(time) - 1):
+        error = 1 - y[k]
+        rate = (error - old_error) / dt
+
+        # Smooth the derivative
+        derivative += dt / (0.3 + dt) * (rate - derivative)
+
+        if name == "PID":
+            new_integral = integral + error * dt
+            command = 1.8 * error + 0.8 * new_integral + 0.2 * derivative
+
+            # Avoid adding more integral when the actuator is saturated
+            if abs(command) <= 1 or error * command < 0:
+                integral = new_integral
+
+            u = 1.8 * error + 0.8 * integral + 0.2 * derivative
+
+        else:
+            value = fuzzy(error, derivative / 0.25, name == "Sugeno PI")
+
+            if name == "Fuzzy PD":
+                u = 0.5 + 1.2 * value
+            else:
+                u = u + 0.9 * value * dt
+
+        u = np.clip(u, -1, 1)
+        power[k] = u
+
+        load = 0.3 if time[k] >= 30 else 0
+        y[k + 1] = y[k] + dt * (-y[k] + 2 * u - load) / 5
+
+        old_error = error
+
+    power[-1] = u
+
+    iae = np.trapezoid(abs(1 - y), time)
+    overshoot = max(0, (max(y[time < 30]) - 1) * 100)
+    final_error = np.mean(1 - y[time >= 55])
+
+    print(name, round(iae, 3), round(overshoot, 2), round(final_error, 4))
+
+    plt.subplot(2, 1, 1)
+    plt.plot(time, y, label=name)
+
+    plt.subplot(2, 1, 2)
+    plt.plot(time, power, label=name)
+
+plt.subplot(2, 1, 1)
+plt.axhline(1, color="black", linestyle="--", label="Target")
+plt.axvline(30, color="gray", linestyle=":", label="Load starts")
+plt.ylabel("System output")
+plt.legend()
+
+plt.subplot(2, 1, 2)
+plt.xlabel("Time (s)")
+plt.ylabel("Control input")
+plt.legend()
+
+plt.tight_layout()
+plt.show()
