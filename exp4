@@ -1,0 +1,41 @@
+# Experiment 4: Fuzzy extension principle
+
+import numpy as np
+import skfuzzy as fuzz
+import matplotlib.pyplot as plt
+
+x = np.arange(-2, 4)
+A = fuzz.trimf(x, [-3, 0, 4])
+
+y = np.unique(x ** 2)
+B = np.zeros(len(y))
+
+# Find the largest membership for each squared value
+for i in range(len(x)):
+    for j in range(len(y)):
+        if x[i] ** 2 == y[j]:
+            B[j] = max(B[j], A[i])
+
+print("Input:", x)
+print("Input memberships:", A)
+print("Output:", y)
+print("Output memberships:", B)
+
+# Check the alpha-cut property
+for alpha in [0.5, 0.75]:
+    input_cut = x[A >= alpha]
+    output_cut = y[B >= alpha]
+
+    print("Alpha:", alpha, "Cut check:",
+          np.array_equal(np.unique(input_cut ** 2), output_cut))
+
+plt.subplot(1, 2, 1)
+plt.stem(x, A)
+plt.title("Input fuzzy set")
+
+plt.subplot(1, 2, 2)
+plt.stem(y, B)
+plt.title("Output for y = x squared")
+
+plt.tight_layout()
+plt.show()
