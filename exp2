@@ -1,0 +1,57 @@
+# Experiment 2: Fuzzy set operations and properties
+
+import numpy as np
+import skfuzzy as fuzz
+import matplotlib.pyplot as plt
+
+x = np.arange(5)
+A = np.array([0.2, 0.4, 0.8, 1.0, 0.5])
+B = np.array([0.6, 0.3, 0.7, 0.2, 0.9])
+C = np.array([0.1, 0.5, 0.6, 0.8, 0.4])
+
+union = np.maximum(A, B)
+intersection = np.minimum(A, B)
+complement = fuzz.fuzzy_not(A)
+
+print("Union:", union)
+print("Intersection:", intersection)
+print("Complement of A:", complement)
+
+# Short names for maximum and minimum
+U = np.maximum
+I = np.minimum
+
+print("Commutative:", np.allclose(U(A, B), U(B, A)),
+      np.allclose(I(A, B), I(B, A)))
+
+print("Associative:", np.allclose(U(U(A, B), C), U(A, U(B, C))),
+      np.allclose(I(I(A, B), C), I(A, I(B, C))))
+
+print("Distributive:", np.allclose(I(A, U(B, C)), U(I(A, B), I(A, C))),
+      np.allclose(U(A, I(B, C)), I(U(A, B), U(A, C))))
+
+print("De Morgan:", np.allclose(1 - U(A, B), I(1 - A, 1 - B)),
+      np.allclose(1 - I(A, B), U(1 - A, 1 - B)))
+
+print("Idempotent:", np.allclose(U(A, A), A),
+      np.allclose(I(A, A), A))
+
+print("Absorption:", np.allclose(U(A, I(A, B)), A),
+      np.allclose(I(A, U(A, B)), A))
+
+print("Identity:", np.allclose(U(A, 0), A),
+      np.allclose(I(A, 1), A))
+
+print("Double complement:", np.allclose(1 - complement, A))
+print("A union not A:", U(A, complement))
+print("A intersection not A:", I(A, complement))
+
+plt.plot(x, A, "o-", label="A")
+plt.plot(x, B, "o-", label="B")
+plt.plot(x, union, "--", label="Union")
+plt.plot(x, intersection, "--", label="Intersection")
+plt.plot(x, complement, ":", label="Not A")
+plt.xlabel("Element")
+plt.ylabel("Membership")
+plt.legend()
+plt.show()
