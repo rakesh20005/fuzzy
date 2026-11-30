@@ -1,0 +1,56 @@
+# Experiment 5: Fuzzy inference and defuzzification
+
+import numpy as np
+import skfuzzy as fuzz
+import matplotlib.pyplot as plt
+
+x = np.linspace(0, 40, 401)
+y = np.linspace(0, 100, 1001)
+
+cold = fuzz.trimf(x, [0, 0, 20])
+mild = fuzz.trimf(x, [10, 20, 30])
+hot = fuzz.trimf(x, [20, 40, 40])
+
+low = fuzz.trimf(y, [0, 0, 50])
+medium = fuzz.trimf(y, [0, 50, 100])
+high = fuzz.trimf(y, [50, 100, 100])
+
+temperature = 28
+
+a = fuzz.interp_membership(x, cold, temperature)
+b = fuzz.interp_membership(x, mild, temperature)
+c = fuzz.interp_membership(x, hot, temperature)
+
+# Cold -> low, mild -> medium, hot -> high
+rule1 = np.minimum(a, low)
+rule2 = np.minimum(b, medium)
+rule3 = np.minimum(c, high)
+
+output = np.maximum(rule1, np.maximum(rule2, rule3))
+
+print("Rule strengths:", a, b, c)
+
+for method in ["centroid", "bisector", "mom", "som", "lom"]:
+    speed = fuzz.defuzz(y, output, method)
+    print(method, ":", round(speed, 3), "%")
+
+plt.subplot(3, 1, 1)
+plt.plot(x, cold, label="Cold")
+plt.plot(x, mild, label="Mild")
+plt.plot(x, hot, label="Hot")
+plt.xlabel("Temperature (C)")
+plt.legend()
+
+plt.subplot(3, 1, 2)
+plt.plot(y, low, label="Low")
+plt.plot(y, medium, label="Medium")
+plt.plot(y, high, label="High")
+plt.legend()
+
+plt.subplot(3, 1, 3)
+plt.fill_between(y, output, alpha=0.5)
+plt.xlabel("Fan speed (%)")
+plt.ylabel("Combined output")
+
+plt.tight_layout()
+plt.show()
